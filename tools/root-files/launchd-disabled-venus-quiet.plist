@@ -34,6 +34,8 @@
 	<true/>
 	<key>com.apple.osanalytics.osanalyticshelper</key>
 	<true/>
+	<key>com.apple.PosterBoard</key>
+	<true/>
 	<key>com.apple.siriactionsd</key>
 	<true/>
 	<key>com.apple.siriinferenced</key>
