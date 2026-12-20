@@ -21,6 +21,18 @@
  *   internalGLContextWithOptions: when no EAGL driver is loaded prevents the
  *   SIGSEGV cleanly.
  *
+ * Fix 3 (UIKit dictation availability loop):
+ *   Kernel thread samples on venus caught Spotlight/Preferences continuously
+ *   cycling through UIKeyboardInputModeController ->
+ *   updateEnabledDictationLanguages -> dictationIsFunctional ->
+ *   AFDictationConnection availability callbacks.  Dictation is unusable on
+ *   this port (the speech services have no matching hardware and crash in a
+ *   loop), while every check copies dictionaries and republishes availability
+ *   notifications.  Make +[UIDictationController dictationIsFunctional]
+ *   return false so the keyboard input-mode controller completes its update
+ *   instead of entering the retry loop.  This affects only dictation; normal
+ *   keyboard layouts, Pinyin, English and emoji remain available.
+ *
  * Links ONLY /usr/lib/libSystem.B.dylib (zero UIKit/CoreImage/ObjC link deps).
  */
 #include <CoreGraphics/CGGeometry.h>
@@ -48,6 +60,7 @@ static void *g_sel_isMinor = NULL;
 static void *g_msgSend = NULL;
 static volatile int g_uikit_hooked = 0;
 static volatile int g_ci_hooked = 0;
+static volatile int g_dictation_hooked = 0;
 
 static CGSize
 venus_keyboardSizeForInputMode(void *self, void *cmd, void *mode, void *traits, long kbType)
@@ -76,10 +89,18 @@ venus_internalGLContextWithOptions(void *self, void *cmd, void *opts)
 	return NULL;
 }
 
+static bool
+venus_dictationIsFunctional(void *self, void *cmd)
+{
+	(void)self;
+	(void)cmd;
+	return false;
+}
+
 static void
 try_hooks(void)
 {
-	if (g_uikit_hooked && g_ci_hooked) return;
+	if (g_uikit_hooked && g_ci_hooked && g_dictation_hooked) return;
 	void *objc = dlopen("/usr/lib/libobjc.A.dylib", RTLD_NOLOAD);
 	if (!objc) return;
 
@@ -112,6 +133,19 @@ try_hooks(void)
 		}
 	}
 
+	if (!g_dictation_hooked &&
+	    dlopen("/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore", RTLD_NOLOAD)) {
+		void *cls = fn_getClass("UIDictationController");
+		if (cls) {
+			void *sel = fn_sel("dictationIsFunctional");
+			void *m = fn_getCM(cls, sel);
+			if (m) {
+				fn_setIMP(m, (void *)venus_dictationIsFunctional);
+				g_dictation_hooked = 1;
+			}
+		}
+	}
+
 	if (!g_ci_hooked &&
 	    dlopen("/System/Library/Frameworks/CoreImage.framework/CoreImage", RTLD_NOLOAD)) {
 		void *cls = fn_getClass("CIContext");
@@ -131,7 +165,7 @@ on_image_added(const struct mach_header *mh, intptr_t slide)
 {
 	(void)mh;
 	(void)slide;
-	if (!g_uikit_hooked || !g_ci_hooked) {
+	if (!g_uikit_hooked || !g_ci_hooked || !g_dictation_hooked) {
 		try_hooks();
 	}
 }
@@ -141,7 +175,7 @@ static void
 venus_uifix_init(void)
 {
 	try_hooks();
-	if (!g_uikit_hooked || !g_ci_hooked) {
+	if (!g_uikit_hooked || !g_ci_hooked || !g_dictation_hooked) {
 		_dyld_register_func_for_add_image(on_image_added);
 	}
 }
