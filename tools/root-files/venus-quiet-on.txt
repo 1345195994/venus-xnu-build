@@ -1,6 +1,7 @@
 # Opt-in quiet daemon profile for Venus (adapted from ios-apollo quiet-on.txt).
-# Disables background daemons observed consuming heavy CPU / crash-reporting
-# overhead on non-cellular / no-FairPlay hardware (ReportCrash, coreduetd,
-# voicemail.vmd, fairplayd.H2, accessoryupdaterd, geod).
-# Not applied by default; undo by restoring an empty disabled.plist.
+# Disables background daemons observed in the W5 run repeatedly crashing,
+# respawning or burning CPU on this non-cellular / no-FairPlay port: crash
+# reporting, diagnostics/analytics, speech/Siri, Spotlight indexing, Wi-Fi P2P
+# and DriverKit. Normal station Wi-Fi (wifid) and media playback stay enabled.
+# Undo by restoring an empty disabled.plist.
 /private/var/db/com.apple.xpc.launchd/disabled.plist=tools/root-files/launchd-disabled-venus-quiet.plist 0:0:0644

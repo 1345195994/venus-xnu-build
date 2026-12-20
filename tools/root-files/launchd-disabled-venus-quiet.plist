@@ -4,15 +4,63 @@
 <dict>
 	<key>com.apple.ReportCrash</key>
 	<true/>
+	<key>com.apple.ReportMemoryException</key>
+	<true/>
 	<key>com.apple.accessoryupdaterd</key>
 	<true/>
+	<key>com.apple.aggregated</key>
+	<true/>
+	<key>com.apple.aggregated.addaily</key>
+	<true/>
+	<key>com.apple.analyticsd</key>
+	<true/>
+	<key>com.apple.bluetoothd</key>
+	<true/>
+	<key>com.apple.bluetoothuserd</key>
+	<true/>
+	<key>com.apple.contextstored</key>
+	<true/>
 	<key>com.apple.coreduetd</key>
+	<true/>
+	<key>com.apple.corespeechd</key>
+	<true/>
+	<key>com.apple.corespotlightservice</key>
+	<true/>
+	<key>com.apple.driverkitd</key>
 	<true/>
 	<key>com.apple.fairplayd.H2</key>
 	<true/>
 	<key>com.apple.geod</key>
 	<true/>
+	<key>com.apple.osanalytics.osanalyticshelper</key>
+	<true/>
+	<key>com.apple.siriactionsd</key>
+	<true/>
+	<key>com.apple.siriinferenced</key>
+	<true/>
+	<key>com.apple.siriknowledged</key>
+	<true/>
+	<key>com.apple.sirittsd</key>
+	<true/>
+	<key>com.apple.speechmodeltrainingd</key>
+	<true/>
+	<key>com.apple.spindump</key>
+	<true/>
+	<key>com.apple.spotlight.IndexAgent</key>
+	<true/>
+	<key>com.apple.spotlightknowledged</key>
+	<true/>
+	<key>com.apple.tailspind</key>
+	<true/>
+	<key>com.apple.timesync.audioclocksyncd</key>
+	<true/>
 	<key>com.apple.voicemail.vmd</key>
+	<true/>
+	<key>com.apple.wifianalyticsd</key>
+	<true/>
+	<key>com.apple.wifip2pd</key>
+	<true/>
+	<key>com.apple.wifivelocityd</key>
 	<true/>
 </dict>
 </plist>
