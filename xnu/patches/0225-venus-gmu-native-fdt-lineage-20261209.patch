@@ -1,0 +1,31 @@
+diff --git a/bsd/dev/venus_gpu/venus_gmu_native_source.c b/bsd/dev/venus_gpu/venus_gmu_native_source.c
+index c1de052..7dc85ed 100644
+--- a/bsd/dev/venus_gpu/venus_gmu_native_source.c
++++ b/bsd/dev/venus_gpu/venus_gmu_native_source.c
+@@ -9,9 +9,10 @@
+ #endif
+ struct v169_native_ref { uint32_t source; };
+ static const struct v169_native_ref private_ref={169u};
+-static const uint8_t expected_sha[32]={0x29,0x3d,0xfa,0x10,0x58,0xc1,0xe5,0xb1,
+-    0x1f,0x70,0x7e,0x51,0x04,0xaa,0xd2,0x82,0x8e,0x84,0x94,0x4d,0x15,0xab,0xae,0x47,
+-    0x17,0x2c,0x23,0x96,0xb1,0x4e,0xad,0x90};
++/* Official Lineage Recovery 23.2 (20261209) /sys/firmware/fdt on venus. */
++static const uint8_t expected_sha[32]={0xd3,0xca,0x16,0xc2,0x60,0x53,0x49,0xe2,
++    0x0a,0x65,0xcc,0x06,0x97,0x64,0x79,0xf0,0x74,0x0f,0xa8,0x93,0x51,0xcf,0xd2,0xbc,
++    0x3e,0x86,0xf3,0x59,0xe9,0x88,0x09,0x09};
+ static struct {
+     uint32_t state;
+     enum vg2_result failure;
+diff --git a/bsd/dev/venus_gpu/venus_gmu_native_source.h b/bsd/dev/venus_gpu/venus_gmu_native_source.h
+index 564cee5..a654300 100644
+--- a/bsd/dev/venus_gpu/venus_gmu_native_source.h
++++ b/bsd/dev/venus_gpu/venus_gmu_native_source.h
+@@ -4,7 +4,7 @@
+ #ifdef __cplusplus
+ extern "C" {
+ #endif
+-#define V169_NATIVE_DT_BYTES 776903u
++#define V169_NATIVE_DT_BYTES 807163u
+ #define V169_NATIVE_ADT_NODE "/venus-gmu-platform"
+ #define V169_NATIVE_ADT_PROPERTY "native-dtb"
+ struct v169_native_ref;

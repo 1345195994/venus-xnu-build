@@ -15,13 +15,16 @@ import struct
 
 import adt
 
-# Both live captures are from real venus hardware.  The first is the original
+# All live captures are from real venus hardware.  The first is the original
 # Lineage Recovery capture used by the upstream build.  The second was read as
 # root from /sys/firmware/fdt on this project's Mi 11 while booted in its
-# stock HyperOS OS2.0.6.0.UKBCNXM; it is the fresher Android kernel DT.
+# stock HyperOS OS2.0.6.0.UKBCNXM.  The third is the official Lineage Recovery
+# 23.2 (20261209) runtime FDT; its hardware properties decode identically and
+# patch 0225 binds the native GPU source to this exact capture.
 CHECKED_CAPTURES = {
     (776903, "293dfa1058c1e5b11f707e5104aad2828e84944d15abae47172c2396b14ead90"),
     (804291, "820b6291e6eb16dc7ac60b194aa43e75d8f9248e07cbd7f4e7a161bc95520a74"),
+    (807163, "d3ca16c2605349e20a65cc06976479f0740fa89351cfd2bc3e86f359e9880909"),
 }
 NODE = "venus-gmu-platform"
 MAX_ADT_BYTES = 32 * 1024 * 1024
