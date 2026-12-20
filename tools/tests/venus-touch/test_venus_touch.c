@@ -301,6 +301,9 @@ void thread_block(void *cont)
 	}
 }
 void delay(unsigned us) { if (!(freeze_event_time && scans)) { now_ns += (uint64_t)us * 1000u; } }
+/* 0224 calls the kernel DVFS notifier from the real touch path; the host
+ * transport harness has no DVFS worker and only needs the link dependency. */
+void venus_dvfs_bump(void) { }
 thread_t current_thread(void) { return 1; }
 void thread_deallocate(thread_t t) { (void)t; }
 kern_return_t thread_terminate(thread_t t) { (void)t; terminated++; return 0; }
