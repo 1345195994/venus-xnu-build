@@ -39,9 +39,34 @@ payload="$out/SWEETXNU.payload"
 boot="$out/shim-boot.img"
 vendor_boot="$out/payload-vendor-boot.img"
 
-python3 "$here/mkadt.py" "$adt" --venus
+# A production W3+/W5 ADT is assembled separately with the phone's exposed
+# firmware (venus-add-gmu-firmware.py, venus-add-g2-firmware.py and
+# venus-add-gmu-platform.py). Never silently replace it with the minimal ADT.
+if [ -n "${VENUS_ADT:-}" ]; then
+	adt=$VENUS_ADT
+	[ -s "$adt" ] || { echo "VENUS_ADT is missing or empty: $adt" >&2; exit 2; }
+else
+	python3 "$here/mkadt.py" "$adt" --venus
+fi
+cmdline="debug=0xc serial=3 cpus=1 keepsyms=1 venus=1 venususb=1 venusfb=1 sweetgpu=0 sweetwifi=0 sweettouch=0 sweetkeys=0 sweetusb=0 sweetfb_probe=0 sweetcpufreq=0 rd=$root_device ufsroot=userdata ufsrw=1 rootrw=1 unentitled_ios_sim_launch=1 ignition_level=1 launchd_unsecure_cache=1 wdt_test=no_user_checkin wdt=-1"
+# Venus W3+/W5 images need a longer board-specific command line (all GPU
+# gates, EPSS domains, Wi-Fi station and the permanent ST touch worker).
+# Supplying a file keeps that policy auditable without changing the compact
+# generic diagnostic default above.  mkpayload.py's boot_args buffer holds
+# 608 bytes including its terminating NUL.
+if [ -n "${VENUS_CMDLINE_FILE:-}" ]; then
+	cmdline=$(tr -d '\r\n' < "$VENUS_CMDLINE_FILE")
+	[ ${#cmdline} -le 607 ] || {
+		echo "VENUS_CMDLINE_FILE is ${#cmdline} bytes; boot_args holds at most 607" >&2
+		exit 2
+	}
+fi
+[ -n "$root_image" ] || [[ " $cmdline " == *" rd=ufsroot0 "* ]] || {
+	echo "no ROOT_IMAGE: VENUS_CMDLINE_FILE must select rd=ufsroot0" >&2
+	exit 2
+}
 payload_args=(python3 "$here/mkpayload.py" "$kernel" "$adt" "$payload"
-	--cmdline "debug=0xc serial=3 cpus=1 keepsyms=1 venus=1 venususb=1 venusfb=1 sweetgpu=0 sweetwifi=0 sweettouch=0 sweetkeys=0 sweetusb=0 sweetfb_probe=0 sweetcpufreq=0 rd=$root_device ufsroot=userdata ufsrw=1 rootrw=1 unentitled_ios_sim_launch=1 ignition_level=1 launchd_unsecure_cache=1 wdt_test=no_user_checkin wdt=-1")
+	--cmdline "$cmdline")
 if [ -n "$root_image" ]; then
 	payload_args+=(--ramdisk "$root_image")
 fi

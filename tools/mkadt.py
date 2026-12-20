@@ -328,7 +328,10 @@ def build(seed=None, qemu=False, highmem=False, venus=False, touch_fw=None, gmu_
         [node('wlan', [
             ph(),
             ('device_type', cstr('wlan')),
-            ('compatible', cstr('venus,qca6390' if venus else 'apollo,qca6390')),
+            # Mi 11 venus uses QCA6490/WCN6855 (ath11k wcn6855 hw2.0), not
+            # the Apollo QCA6390.  The W3-v2 hardware-proven ADT used this
+            # exact compatible string so com.apple.wifid loads.
+            ('compatible', cstr('venus,qca6490' if venus else 'apollo,qca6390')),
         ])] if wifi else []))
 
     fb_w, fb_h, fb_stride = ((VENUS_FB_W, VENUS_FB_H, VENUS_FB_STRIDE) if venus

@@ -71,6 +71,28 @@ if [ -d "$here/sweet-userland/lib" ]; then
 		esac
 	done
 fi
+# W5 runtime helpers are ordinary executables, not run-at-boot launchd jobs:
+# venus-debugd is spawned by libvenus-boot.dylib inside configd, and the other
+# tools are invoked on demand by venus-debugd or from its wireless console.
+for name in venus-debugd venus-snap venus-tap venus-sample venus-tame-bt; do
+	helper=$here/sweet-userland/$name
+	[ -f "$helper" ] || continue
+	install -m 0755 "$helper" "$mnt/usr/local/bin/$name"
+	printf 'added /usr/local/bin/%s (%s bytes)\n' "$name" "$(stat -c %s "$helper")"
+done
+# The daemon refuses to start without a local 128-bit token. Generate it once,
+# keep it out of git under ignored out/, and install it root-readable only.
+if [ -f "$here/sweet-userland/venus-debugd" ]; then
+	token_file=${VENUS_DEBUGD_TOKEN_FILE:-$here/out/venus-debugd.token}
+	if [ ! -s "$token_file" ]; then
+		mkdir -p "${token_file%/*}"
+		(umask 077; python3 -c 'import secrets; print(secrets.token_hex(16))' > "$token_file")
+	fi
+	chmod 0600 "$token_file"
+	install -d -m 0700 "$mnt/usr/local/etc"
+	install -m 0600 "$token_file" "$mnt/usr/local/etc/venus-debugd.token"
+	printf 'installed /usr/local/etc/venus-debugd.token (0600, local secret kept in %s)\n' "${token_file#"$here"/}"
+fi
 while [ $# -gt 0 ]; do
 	prog=$1 label=$2 name=${1##*/}
 	shift 2

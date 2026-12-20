@@ -15,8 +15,14 @@ import struct
 
 import adt
 
-NATIVE_BYTES = 776903
-NATIVE_SHA256 = "293dfa1058c1e5b11f707e5104aad2828e84944d15abae47172c2396b14ead90"
+# Both live captures are from real venus hardware.  The first is the original
+# Lineage Recovery capture used by the upstream build.  The second was read as
+# root from /sys/firmware/fdt on this project's Mi 11 while booted in its
+# stock HyperOS OS2.0.6.0.UKBCNXM; it is the fresher Android kernel DT.
+CHECKED_CAPTURES = {
+    (776903, "293dfa1058c1e5b11f707e5104aad2828e84944d15abae47172c2396b14ead90"),
+    (804291, "820b6291e6eb16dc7ac60b194aa43e75d8f9248e07cbd7f4e7a161bc95520a74"),
+}
 NODE = "venus-gmu-platform"
 MAX_ADT_BYTES = 32 * 1024 * 1024
 
@@ -57,9 +63,9 @@ def validate_adt(data):
 
 
 def build(original, native):
-    require(len(native) == NATIVE_BYTES, "Wrong native DT length")
-    require(hashlib.sha256(native).hexdigest() == NATIVE_SHA256,
-            "Native DT is not this phone's exact checked capture")
+    capture = (len(native), hashlib.sha256(native).hexdigest())
+    require(capture in CHECKED_CAPTURES,
+            "Native DT is not one of the checked venus live captures")
     validate_adt(original)
     root, end = adt.parse(original)
     require(end == len(original) and adt.serialize(root) == original,
@@ -90,9 +96,11 @@ def main():
     parser.add_argument("output_adt", type=Path)
     args = parser.parse_args()
     require(args.input_adt.stat().st_size <= MAX_ADT_BYTES, "ADT too large")
-    require(args.native_dtb.stat().st_size == NATIVE_BYTES, "Wrong native DT length")
+    native_bytes = args.native_dtb.read_bytes()
+    capture = (len(native_bytes), hashlib.sha256(native_bytes).hexdigest())
+    require(capture in CHECKED_CAPTURES, "Native DT is not one of the checked venus live captures")
     original = args.input_adt.read_bytes()
-    result = build(original, args.native_dtb.read_bytes())
+    result = build(original, native_bytes)
     descriptor = os.open(args.output_adt, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "wb") as output:
         output.write(result)
@@ -101,8 +109,8 @@ def main():
     require(args.output_adt.read_bytes() == result, "Output readback differs")
     print(json.dumps({"input_adt_sha256": hashlib.sha256(original).hexdigest(),
                       "output_adt_sha256": hashlib.sha256(result).hexdigest(),
-                      "output_adt_bytes": len(result), "native_bytes": NATIVE_BYTES,
-                      "native_sha256": NATIVE_SHA256,
+                      "output_adt_bytes": len(result), "native_bytes": capture[0],
+                      "native_sha256": capture[1],
                       "original_adt_preserved": True, "hardware_operations": 0}, indent=2))
 
 
