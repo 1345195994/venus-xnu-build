@@ -13,13 +13,15 @@
  *   preserving landscape safe-area width (662pt).
  *
  * Fix 2 (CoreImage null-EAGL crash guard):
- *   On venus only backboardd has libsweet-gl.dylib; other .app processes have
- *   no EAGL/Metal driver so +[CIContext internalGLContextWithOptions:] builds
- *   a CI::GLContext with a zeroed GL dispatch table and immediately SIGSEGVs
- *   jumping to NULL at glDisable(GL_DEPTH_TEST) (e.g. SpringBoard's
- *   [CUIShapeEffectStack sharedCIContext]). Returning NULL from
- *   internalGLContextWithOptions: when no EAGL driver is loaded prevents the
- *   SIGSEGV cleanly.
+ *   On venus only backboardd has libsweet-gl.dylib; SpringBoard's
+ *   [CUIShapeEffectStack sharedCIContext] otherwise builds a CI::GLContext
+ *   with a zeroed GL dispatch table and SIGSEGVs jumping to NULL at
+ *   glDisable(GL_DEPTH_TEST). Returning NULL from
+ *   internalGLContextWithOptions: in SpringBoard prevents that SIGSEGV.
+ *   Do not apply this private-factory override to ordinary UI apps:
+ *   Spotlight and Preferences treated the missing context as a retryable
+ *   failure and kept their main threads busy. Only the keyboard-width hook
+ *   is installed in every injected app.
  *
  * Links ONLY /usr/lib/libSystem.B.dylib (zero UIKit/CoreImage/ObjC link deps).
  */
@@ -29,6 +31,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 typedef void *(*objc_getClass_t)(const char *);
 typedef void *(*sel_registerName_t)(const char *);
@@ -47,7 +50,9 @@ static void *g_sel_isFloating = NULL;
 static void *g_sel_isMinor = NULL;
 static void *g_msgSend = NULL;
 static volatile int g_uikit_hooked = 0;
-static volatile int g_ci_hooked = 0;
+static volatile int g_ci_done = 0;
+
+extern const char *getprogname(void);
 
 static CGSize
 venus_keyboardSizeForInputMode(void *self, void *cmd, void *mode, void *traits, long kbType)
@@ -79,7 +84,7 @@ venus_internalGLContextWithOptions(void *self, void *cmd, void *opts)
 static void
 try_hooks(void)
 {
-	if (g_uikit_hooked && g_ci_hooked) return;
+	if (g_uikit_hooked && g_ci_done) return;
 	void *objc = dlopen("/usr/lib/libobjc.A.dylib", RTLD_NOLOAD);
 	if (!objc) return;
 
@@ -112,15 +117,27 @@ try_hooks(void)
 		}
 	}
 
-	if (!g_ci_hooked &&
-	    dlopen("/System/Library/Frameworks/CoreImage.framework/CoreImage", RTLD_NOLOAD)) {
-		void *cls = fn_getClass("CIContext");
-		if (cls) {
-			void *sel = fn_sel("internalGLContextWithOptions:");
-			void *m = fn_getCM(cls, sel);
-			if (m) {
-				fn_setIMP(m, (void *)venus_internalGLContextWithOptions);
-				g_ci_hooked = 1;
+	/*
+	 * Only SpringBoard hit the null-EAGL SIGSEGV in CUIShapeEffectStack.
+	 * Returning nil from this private context factory in every UI app left
+	 * Spotlight and Preferences repeatedly rebuilding failed CoreImage state
+	 * (one Spotlight thread stayed above 50% CPU for 180 seconds).  Limit
+	 * the null-dispatch-table guard to SpringBoard; other apps keep their
+	 * native CoreImage behavior and still get the keyboard-width fix above.
+	 */
+	if (!g_ci_done) {
+		const char *process = getprogname();
+		if (!process || strcmp(process, "SpringBoard") != 0) {
+			g_ci_done = 1;
+		} else if (dlopen("/System/Library/Frameworks/CoreImage.framework/CoreImage", RTLD_NOLOAD)) {
+			void *cls = fn_getClass("CIContext");
+			if (cls) {
+				void *sel = fn_sel("internalGLContextWithOptions:");
+				void *m = fn_getCM(cls, sel);
+				if (m) {
+					fn_setIMP(m, (void *)venus_internalGLContextWithOptions);
+					g_ci_done = 1;
+				}
 			}
 		}
 	}
@@ -131,7 +148,7 @@ on_image_added(const struct mach_header *mh, intptr_t slide)
 {
 	(void)mh;
 	(void)slide;
-	if (!g_uikit_hooked || !g_ci_hooked) {
+	if (!g_uikit_hooked || !g_ci_done) {
 		try_hooks();
 	}
 }
@@ -141,7 +158,7 @@ static void
 venus_uifix_init(void)
 {
 	try_hooks();
-	if (!g_uikit_hooked || !g_ci_hooked) {
+	if (!g_uikit_hooked || !g_ci_done) {
 		_dyld_register_func_for_add_image(on_image_added);
 	}
 }
