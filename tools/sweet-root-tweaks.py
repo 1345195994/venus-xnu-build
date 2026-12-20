@@ -46,6 +46,10 @@ screen (image versions v8-v14 in NOTES.md):
                   otherwise draws the screen in 'b3a8' (10-bit + opacity
                   planes), which the panel copy and the CoreAnimation bridge
                   do not take (apollo boots 35/36; ios-flame found the switch)
+  localization    Simplified Chinese (zh-Hans-CN), mainland China locale
+                  (zh_CN), Pinyin + US keyboard layouts, metric units and
+                  24-hour time in mobile's .GlobalPreferences; localtime
+                  points at the root's Asia/Shanghai tzfile
   SpringBoard     BKNoWatchdogs (one slow CPU path, no scene-create watchdog
                   kills), no cloud-configuration UI
   Setup           skipped: SetupDone, SetupFinishedAllSteps, SetupVersion 11,
@@ -101,6 +105,37 @@ def platform_uuid():
     d[6] = (d[6] & 0x0f) | 0x50
     d[8] = (d[8] & 0x3f) | 0x80
     return str(uuid.UUID(bytes=bytes(d))).upper()
+
+
+LOCALE_PREFS = {
+    'AppleLanguages': ['zh-Hans-CN', 'zh-Hans', 'en-US'],
+    'NSLanguages': ['zh-Hans-CN', 'zh-Hans', 'en-US'],
+    'AppleLocale': 'zh_CN',
+    'AppleLanguagesDidChooseAutomatically': False,
+    'AppleKeyboards': [
+        'zh_Hans-Pinyin@sw=Pinyin-Simplified;hw=Automatic',
+        'en_US@sw=QWERTY;hw=Automatic',
+        'emoji@sw=Emoji',
+    ],
+    'AppleKeyboardsExpanded': 1,
+    'AppleMetricUnits': True,
+    'AppleMeasurementUnits': 'Centimeters',
+    'AppleTemperatureUnit': 'Celsius',
+    'AppleICUForce24HourTime': True,
+}
+
+
+def timezone(root, zone='Asia/Shanghai'):
+    """Point the data-volume localtime link at the root's default tzdata."""
+    path = os.path.join(root, 'private/var/db/timezone/localtime')
+    target = '/usr/share/zoneinfo.default/' + zone
+    if os.path.islink(path) and os.readlink(path) == target:
+        print('timezone already', zone)
+        return
+    if os.path.lexists(path):
+        os.unlink(path)
+    os.symlink(target, path)
+    print('timezone', zone)
 
 
 def merge_host_pref(root, name, values):
@@ -270,9 +305,13 @@ def main():
         'DMUserDataDisposition': {'SyntheticDidUpgrade': False, 'buildVersion': BUILD}})
     merge_host_pref(root, 'com.apple.migration', {'LastSystemVersion': BUILD})
     for home, uid in (('mobile', MOBILE), ('root', 0)):
-        merge_pref(root, '.GlobalPreferences', {
+        global_prefs = {
             'CAEnableDeepFramebuffer': False, 'CAEnableFramebufferCompression': False,
-            'CAEnableIOSurfaceCompression': False}, home, uid)
+            'CAEnableIOSurfaceCompression': False}
+        if home == 'mobile':
+            global_prefs.update(LOCALE_PREFS)
+        merge_pref(root, '.GlobalPreferences', global_prefs, home, uid)
+    timezone(root)
     merge_pref(root, 'com.apple.springboard', {
         'BKNoWatchdogs': True,
         'FBLaunchWatchdogExceptions': {'com.apple.purplebuddy': 100.0},
