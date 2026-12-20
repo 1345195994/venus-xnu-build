@@ -60,6 +60,29 @@ jobs:
           codesign -s - -f out/lib/libsweet-gl.dylib out/lib/libsweet-ca.dylib
           otool -L out/lib/libsweet-gl.dylib out/lib/libsweet-ca.dylib
           nm -u out/lib/libsweet-gl.dylib | grep -c '_gl' || true
+      - name: Build Venus wireless debug, screenshot, input and UI helpers
+        run: |
+          set -eux
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          CC="xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=16.0 -isysroot $SDK"
+          V=userland/venus-debugd
+          $CC -O2 -Wall -Wextra -dynamiclib -install_name /usr/local/lib/libvenus-boot.dylib \
+            -o out/lib/libvenus-boot.dylib $V/venus-boot.c
+          $CC -O2 -Wall -Wextra -o out/venus-debugd $V/venus-debugd.c
+          $CC -O2 -Wall -Wextra -o out/venus-snap $V/venus-snap.c \
+            -framework CoreFoundation -framework IOSurface -lz
+          $CC -O2 -Wall -Wextra -o out/venus-tap $V/venus-tap.c -framework CoreFoundation
+          $CC -O2 -Wall -Wextra -o out/venus-sample $V/venus-sample.c
+          $CC -O2 -Wall -Wextra -o out/venus-tame-bt $V/venus-tame-bt.c
+          $CC -O2 -Wall -Wextra -dynamiclib -install_name /usr/local/lib/libvenus-uifix.dylib \
+            -o out/lib/libvenus-uifix.dylib $V/venus-uifix.c
+          codesign -s - -f out/lib/libvenus-boot.dylib out/venus-debugd out/venus-snap \
+            out/venus-sample out/venus-tame-bt out/lib/libvenus-uifix.dylib
+          codesign -s - -f --entitlements $V/venus-tap.entitlements out/venus-tap
+          codesign -s - -f --entitlements $V/venus-task.entitlements out/venus-sample out/venus-tame-bt
+          file out/venus-debugd out/venus-snap out/venus-tap out/venus-sample out/venus-tame-bt \
+            out/lib/libvenus-boot.dylib out/lib/libvenus-uifix.dylib
+          otool -L out/lib/libvenus-boot.dylib out/lib/libvenus-uifix.dylib
       - name: Checksums
         run: |
           cd out && find . -type f ! -name SHA256SUMS | sort | xargs shasum -a 256 > SHA256SUMS && cat SHA256SUMS
