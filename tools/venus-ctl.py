@@ -123,7 +123,10 @@ def cmd_log(args, host, token):
     out = open(args.output, "wb") if args.output else sys.stdout.buffer
     try:
         while True:
-            status, hdrs, data = request(host, args.port, token, "GET", f"/log?pos={pos}&max=65536")
+            # A busy boot ring can take longer than the normal 20-second API
+            # timeout to copy one 64 KiB window through debug.sweetlog_read.
+            status, hdrs, data = request(host, args.port, token, "GET",
+                                         f"/log?pos={pos}&max=65536", timeout=180.0)
             if status != 200:
                 sys.exit(f"HTTP {status}: {data.decode('utf-8', 'replace')}")
             if data:
